@@ -1,36 +1,51 @@
-import express from "express";
-import dotenv from "dotenv";
 
-import connectDB from "./config/db.js";
-import movieRoutes from "./routes/movieRoutes.js";
+import express from 'express';
+import dotenv from 'dotenv';
+import connectDB from './config/db.js';
+import movieRoutes from './routes/movieRoutes.js';
 
 dotenv.config();
 
+const PORT = process.env.PORT || 8000;
+const MONGO_URI = process.env.MONGO_URI;
+const DB_NAME = process.env.DB_NAME;
+
 const app = express();
 
-// Middleware to parse JSON
+// Middleware
 app.use(express.json());
 
-// Root route
-app.get("/", (req, res) => {
-    res.status(200).json({
-        success: true,
-        message: "Movie API server is running"
+// Routes
+app.use("/api/v1/movies", movieRoutes);
+
+// 404 Middleware
+app.use((req, res) => {
+    res.status(404).json({
+        message: "Route not found"
     });
 });
 
-// Movie API routes
-app.use("/api/v1/movie", movieRoutes);
+// Error Handling Middleware
+app.use((err, req, res, next) => {
+    const status = err.status || 500;
+    const message = err.message || "Internal server error";
 
-// Start the server after connecting to MongoDB
+    res.status(status).json({ message });
+});
+
+// Start Server
 const startServer = async () => {
-    await connectDB();
+    try {
+        await connectDB(MONGO_URI, DB_NAME);
 
-    const PORT = process.env.PORT || 8000;
+        app.listen(PORT, () => {
+            console.log(`Server is running on port ${PORT}`);
+        });
 
-    app.listen(PORT, () => {
-        console.log(`Server running at http://localhost:${PORT}`);
-    });
+    } catch (error) {
+        console.error("Server startup failed:", error.message);
+        process.exit(1);
+    }
 };
 
 startServer();
